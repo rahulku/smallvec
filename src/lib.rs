@@ -521,11 +521,11 @@ where
 
     fn next(&mut self) -> Option<T::Item> {
         unsafe {
+            let base = self.vec.as_mut_ptr();
             while self.idx < self.old_len {
                 let i = self.idx;
-                let v = slice::from_raw_parts_mut(self.vec.as_mut_ptr(), self.old_len);
                 self.panic_flag = true;
-                let drained = (self.pred)(&mut v[i]);
+                let drained = (self.pred)(&mut *base.add(i));
                 self.panic_flag = false;
                 // Update the index *after* the predicate is called. If the
                 // index is updated prior and the predicate
@@ -534,12 +534,10 @@ where
                 self.idx += 1;
                 if drained {
                     self.del += 1;
-                    return Some(ptr::read(&v[i]));
+                    return Some(ptr::read(base.add(i)));
                 } else if self.del > 0 {
                     let del = self.del;
-                    let src: *const Self::Item = &v[i];
-                    let dst: *mut Self::Item = &mut v[i - del];
-                    ptr::copy_nonoverlapping(src, dst, 1);
+                    ptr::copy_nonoverlapping(base.add(i), base.add(i - del), 1);
                 }
             }
             None
