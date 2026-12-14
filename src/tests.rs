@@ -1159,41 +1159,44 @@ fn drain_filter() {
 }
 
 #[cfg(feature = "drain_filter")]
-#[test]
-fn drain_filter_boxed_inline_heap_and_panic_unwind() {
-    // Inline storage with non-Copy Box<u8> elements (drained items dropped immediately).
-    let mut inline: SmallVec<[Box<u8>; 4]> = smallvec![
-        Box::new(1),
-        Box::new(2),
-        Box::new(3),
-        Box::new(4)
-    ];
-    let removed: Vec<u8> = inline.drain_filter(|x| **x % 2 == 1).map(|b| *b).collect();
-    assert_eq!(removed, alloc::vec![1, 3]);
-    assert_eq!(inline.iter().map(|b| **b).collect::<Vec<_>>(), alloc::vec![2, 4]);
+    #[test]
+    fn drain_filter_boxed_inline_heap_and_panic_unwind() {
+      // Inline storage with non-Copy Box<u8> elements (drained items dropped
+      // immediately).
+      let mut inline: SmallVec<[Box<u8>; 4]> =
+          smallvec![Box::new(1), Box::new(2), Box::new(3), Box::new(4)];
+      let removed: Vec<u8> = inline.drain_filter(|x| **x % 2 == 1).map(|b| *b).collect();
+      assert_eq!(removed, alloc::vec![1, 3]);
+      assert_eq!(
+          inline.iter().map(|b| **b).collect::<Vec<_>>(),
+          alloc::vec![2, 4]
+      );
 
-    // Heap storage with a predicate panic mid-iteration: surviving items must be backshifted
-    // cleanly with no double-drop or leak.
-    let mut heap: SmallVec<[Box<u8>; 2]> = smallvec![
-        Box::new(1),
-        Box::new(2),
-        Box::new(3),
-        Box::new(4),
-        Box::new(5)
-    ];
-    let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let mut df = heap.drain_filter(|x| {
-            if **x == 3 {
-                panic!("boom");
-            }
-            **x % 2 == 1
-        });
-        assert_eq!(*df.next().unwrap(), 1);
-        let _ = df.next();
-    }));
-    assert!(res.is_err());
-    assert_eq!(heap.iter().map(|b| **b).collect::<Vec<_>>(), alloc::vec![2, 3, 4, 5]);
-}
+      // Heap storage with a predicate panic mid-iteration: surviving items must
+      // be backshifted cleanly with no double-drop or leak.
+      let mut heap: SmallVec<[Box<u8>; 2]> = smallvec![
+          Box::new(1),
+          Box::new(2),
+          Box::new(3),
+          Box::new(4),
+          Box::new(5)
+      ];
+      let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+          let mut df = heap.drain_filter(|x| {
+              if **x == 3 {
+                  panic!("boom");
+              }
+              **x % 2 == 1
+          });
+          assert_eq!(*df.next().unwrap(), 1);
+          let _ = df.next();
+      }));
+      assert!(res.is_err());
+      assert_eq!(
+          heap.iter().map(|b| **b).collect::<Vec<_>>(),
+          alloc::vec![2, 3, 4, 5]
+      );
+    }
 
 #[cfg(feature = "drain_keep_rest")]
 #[test]
